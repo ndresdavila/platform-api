@@ -53,6 +53,8 @@ No hay un modelo de imagen gratuito en la API de Gemini. Nano Banana 3, 2.1, 2 L
 
 Producción: imagen Docker de este repo. `KEYCLOAK_INTERNAL_URL` apunta al Keycloak de la red interna; el issuer público sigue en `KEYCLOAK_ISSUER`.
 
+Monitor: los 5xx se escriben como `error:` en el log. `POST /internal/force-error` con `X-Monitor-Secret` fuerza esa línea.
+
 Público ejemplo:
 
 ```bash
