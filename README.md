@@ -47,6 +47,8 @@ go run -buildvcs=false ./cmd/server
 
 Con el stack nails, usa `fullstack-nails/scripts-mac/start-app.sh` (o Windows).
 
+Diseño con IA: pon `GEMINI_API_KEY` en `.env` para generar con `gemini-nano-banana-3`. Sin clave, el API copia la foto de la mano (mock de desarrollo). El flag de la app se activa en `platform-core` con `FEATURE_DISENO_IA=true` y re-seed.
+
 Público ejemplo:
 
 ```bash

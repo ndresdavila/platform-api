@@ -3,6 +3,7 @@ package public
 import (
 	"context"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -90,15 +91,58 @@ func (h *Handler) createDesign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	photo := "/uploads/manos/" + name
-	d, e := core(h).CreateDesign(r.Context(), h.Tenant.ID, ports.CreateDesignInput{CustomerID: customer(r).ID, Prompt: prompt, PhotoURL: photo, ModelUsed: "mock"})
+	d, e := core(h).CreateDesign(r.Context(), h.Tenant.ID, ports.CreateDesignInput{CustomerID: customer(r).ID, Prompt: prompt, PhotoURL: photo, ModelUsed: h.designModel()})
 	if e != nil {
 		bffErr(w, 502, e.Error())
 		return
 	}
-	go h.completeMockDesign(*d, filepath.Join(h.UploadDir, "manos", name))
+	go h.completeDesign(*d, filepath.Join(h.UploadDir, "manos", name))
 	after, _ := core(h).GetDesignQuota(r.Context(), h.Tenant.ID, customer(r).ID)
 	writeJSON(w, 201, map[string]any{"diseno": designDTO(*d), "quota": quotaDTO(after)})
 }
+func (h *Handler) designModel() string {
+	if h.Gemini != nil {
+		return h.Gemini.Model()
+	}
+	return "mock"
+}
+
+func (h *Handler) completeDesign(d ports.Design, source string) {
+	if h.Gemini != nil {
+		h.completeGeminiDesign(d, source)
+		return
+	}
+	h.completeMockDesign(d, source)
+}
+
+func (h *Handler) completeGeminiDesign(d ports.Design, source string) {
+	in := ports.CompleteDesignInput{}
+	photo, err := os.ReadFile(source)
+	if err != nil {
+		in.Failed = true
+		in.ErrorMessage = "No se pudo leer la foto de las manos"
+		log.Printf("design %s: read photo: %v", d.ID, err)
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		img, err := h.Gemini.GenerateNailDesign(ctx, d.Prompt, photo, imageMIME(source, photo))
+		if err != nil {
+			in.Failed = true
+			in.ErrorMessage = "No se pudo generar el diseño. Intenta de nuevo."
+			log.Printf("design %s: gemini: %v", d.ID, err)
+		} else if url, err := h.saveResultImage(img.Bytes, img.MIMEType); err != nil {
+			in.Failed = true
+			in.ErrorMessage = "No se pudo guardar el diseño generado"
+			log.Printf("design %s: save result: %v", d.ID, err)
+		} else {
+			in.ResultURL = url
+		}
+	}
+	if _, err := core(h).CompleteDesign(context.Background(), h.Tenant.ID, d.ID, in); err != nil {
+		log.Printf("design %s: complete: %v", d.ID, err)
+	}
+}
+
 func (h *Handler) completeMockDesign(d ports.Design, source string) {
 	dir := filepath.Join(h.UploadDir, "resultados")
 	_ = os.MkdirAll(dir, 0755)
@@ -124,6 +168,44 @@ func (h *Handler) completeMockDesign(d ports.Design, source string) {
 		}
 	}
 	_, _ = core(h).CompleteDesign(context.Background(), h.Tenant.ID, d.ID, in)
+}
+
+func (h *Handler) saveResultImage(data []byte, mimeType string) (string, error) {
+	dir := filepath.Join(h.UploadDir, "resultados")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+	name := uuid.NewString() + extForMIME(mimeType)
+	if err := os.WriteFile(filepath.Join(dir, name), data, 0644); err != nil {
+		return "", err
+	}
+	return "/uploads/resultados/" + name, nil
+}
+
+func imageMIME(path string, data []byte) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	}
+	if ct := http.DetectContentType(data); strings.HasPrefix(ct, "image/") {
+		return ct
+	}
+	return "image/jpeg"
+}
+
+func extForMIME(mimeType string) string {
+	switch mimeType {
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".jpg"
+	}
 }
 func (h *Handler) deleteDesign(w http.ResponseWriter, r *http.Request) {
 	id, e := uuid.Parse(chi.URLParam(r, "id"))
