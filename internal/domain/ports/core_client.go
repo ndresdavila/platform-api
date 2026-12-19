@@ -46,10 +46,12 @@ type Tenant struct {
 	Active bool      `json:"active"`
 }
 type TenantSettings struct {
-	TenantID           uuid.UUID `json:"tenantId"`
-	FeatureDesignAI    bool      `json:"featureDesignAi"`
-	DesignAIDailyLimit int       `json:"designAiDailyLimit"`
-	DesignAIMaxTotal   int       `json:"designAiMaxTotal"`
+	TenantID                  uuid.UUID `json:"tenantId"`
+	FeatureDesignAI           bool      `json:"featureDesignAi"`
+	DesignAIDailyLimit        int       `json:"designAiDailyLimit"`
+	DesignAIMaxTotal          int       `json:"designAiMaxTotal"`
+	DesignAIMonthlyLimit      int       `json:"designAiMonthlyLimit"`
+	DesignAISalonMonthlyLimit int       `json:"designAiSalonMonthlyLimit"`
 }
 type Customer struct {
 	ID         uuid.UUID `json:"id"`
@@ -146,6 +148,8 @@ type DesignQuota struct {
 	Limit     int `json:"limit"`
 	TotalUsed int `json:"totalUsed"`
 	TotalMax  int `json:"totalMax"`
+	SalonUsed int `json:"salonUsed"`
+	SalonMax  int `json:"salonMax"`
 }
 
 type CreateBookingInput struct {
