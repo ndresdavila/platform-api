@@ -211,6 +211,10 @@ func (c *HTTPClient) ListDesigns(ctx context.Context, t, u uuid.UUID) ([]ports.D
 	}
 	return v.Designs, nil
 }
+func (c *HTTPClient) GetDesign(ctx context.Context, t, d uuid.UUID) (*ports.Design, error) {
+	var v ports.Design
+	return &v, c.get(ctx, c.tenantPath(t, "/designs/"+d.String()), &v)
+}
 func (c *HTTPClient) GetDesignQuota(ctx context.Context, t, u uuid.UUID) (*ports.DesignQuota, error) {
 	var v ports.DesignQuota
 	return &v, c.get(ctx, c.tenantPath(t, "/designs/quota?customerId="+u.String()), &v)
