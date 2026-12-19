@@ -69,6 +69,14 @@ func Staff() StaffConfig {
 	return StaffConfig{issuer, aliases(issuer, os.Getenv("KEYCLOAK_STAFF_ISSUER_ALIASES")), env("KEYCLOAK_STAFF_JWKS_URI", issuer+"/protocol/openid-connect/certs")}
 }
 func tokenURL(issuer string) string { return issuer + "/protocol/openid-connect/token" }
+func internalIssuer(publicIssuer string) string {
+	internal := normalized(os.Getenv("KEYCLOAK_INTERNAL_URL"))
+	if internal == "" {
+		return publicIssuer
+	}
+	_, realm := realmParts(publicIssuer)
+	return internal + "/realms/" + realm
+}
 func postForm(ctx context.Context, endpoint string, values url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(values.Encode()))
 	if err != nil {
@@ -92,12 +100,12 @@ func PasswordGrant(ctx context.Context, username, password string) (*TokenSet, e
 	cfg := ClientConfig()
 	v := url.Values{"grant_type": {"password"}, "client_id": {cfg.MobileClientID}, "username": {username}, "password": {password}, "scope": {"openid profile email"}}
 	var out TokenSet
-	return &out, postForm(ctx, tokenURL(cfg.Issuer), v, &out)
+	return &out, postForm(ctx, tokenURL(internalIssuer(cfg.Issuer)), v, &out)
 }
 func RefreshGrant(ctx context.Context, refresh string) (*TokenSet, error) {
 	cfg := ClientConfig()
 	var out TokenSet
-	return &out, postForm(ctx, tokenURL(cfg.Issuer), url.Values{"grant_type": {"refresh_token"}, "client_id": {cfg.MobileClientID}, "refresh_token": {refresh}}, &out)
+	return &out, postForm(ctx, tokenURL(internalIssuer(cfg.Issuer)), url.Values{"grant_type": {"refresh_token"}, "client_id": {cfg.MobileClientID}, "refresh_token": {refresh}}, &out)
 }
 func verify(ctx context.Context, raw, jwksURI string, issuers []string) (*Payload, error) {
 	set, err := jwk.Fetch(ctx, jwksURI)
@@ -186,7 +194,7 @@ func serviceToken(ctx context.Context) (string, error) {
 	var v struct {
 		AccessToken string `json:"access_token"`
 	}
-	err := postForm(ctx, tokenURL(c.Issuer), url.Values{"grant_type": {"client_credentials"}, "client_id": {c.BackendClientID}, "client_secret": {c.BackendClientSecret}}, &v)
+	err := postForm(ctx, tokenURL(internalIssuer(c.Issuer)), url.Values{"grant_type": {"client_credentials"}, "client_id": {c.BackendClientID}, "client_secret": {c.BackendClientSecret}}, &v)
 	return v.AccessToken, err
 }
 func realmParts(issuer string) (server, realm string) {
@@ -199,7 +207,7 @@ func CreateUser(ctx context.Context, email, password, first, last string) (strin
 	if err != nil {
 		return "", err
 	}
-	server, realm := realmParts(c.Issuer)
+	server, realm := realmParts(internalIssuer(c.Issuer))
 	body, _ := json.Marshal(map[string]any{"username": strings.ToLower(email), "email": strings.ToLower(email), "enabled": true, "emailVerified": true, "firstName": first, "lastName": last, "credentials": []map[string]any{{"type": "password", "value": password, "temporary": false}}})
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, server+"/admin/realms/"+realm+"/users", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -223,7 +231,7 @@ func AssignRealmRole(ctx context.Context, userID, role string) error {
 	if err != nil {
 		return err
 	}
-	server, realm := realmParts(c.Issuer)
+	server, realm := realmParts(internalIssuer(c.Issuer))
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server+"/admin/realms/"+realm+"/roles/"+url.PathEscape(role), nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	res, err := http.DefaultClient.Do(req)
