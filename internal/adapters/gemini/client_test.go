@@ -61,7 +61,7 @@ func TestGenerateNailDesignSendsPlanConfigAndReadsImage(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient("test-key", "", srv.URL)
-	img, err := client.GenerateNailDesign(context.Background(), "uñas rojas", []byte("hand-photo"), "image/jpeg")
+	img, err := client.GenerateNailDesign(context.Background(), "uñas rojas", Photo{Bytes: []byte("hand-photo"), MIMEType: "image/jpeg"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestGenerateNailDesignProviderError(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient("bad-key", "", srv.URL)
-	_, err := client.GenerateNailDesign(context.Background(), "uñas rojas", []byte("hand-photo"), "image/jpeg")
+	_, err := client.GenerateNailDesign(context.Background(), "uñas rojas", Photo{Bytes: []byte("hand-photo"), MIMEType: "image/jpeg"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "API key not valid") {
 		t.Fatalf("expected provider error, got %v", err)
 	}

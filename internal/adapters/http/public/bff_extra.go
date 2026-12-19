@@ -12,12 +12,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/ndresdavila/platform-api/internal/adapters/gemini"
 	"github.com/ndresdavila/platform-api/internal/adapters/keycloak"
 	"github.com/ndresdavila/platform-api/internal/domain/ports"
 )
 
 func designDTO(d ports.Design) map[string]any {
-	return map[string]any{"id": d.ID, "prompt": d.Prompt, "fotoManosUrl": d.PhotoURL, "resultadoUrl": d.ResultURL, "estado": d.Status, "errorMensaje": d.ErrorMessage, "createdAt": d.CreatedAt}
+	return map[string]any{"id": d.ID, "prompt": d.Prompt, "fotoManosUrl": d.PhotoURL, "fotoReferenciaUrl": d.ReferencePhotoURL, "resultadoUrl": d.ResultURL, "estado": d.Status, "errorMensaje": d.ErrorMessage, "createdAt": d.CreatedAt}
 }
 func quotaDTO(q *ports.DesignQuota) map[string]any {
 	remaining := q.Limit - q.Used
@@ -91,12 +92,23 @@ func (h *Handler) createDesign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	photo := "/uploads/manos/" + name
-	d, e := core(h).CreateDesign(r.Context(), h.Tenant.ID, ports.CreateDesignInput{CustomerID: customer(r).ID, Prompt: prompt, PhotoURL: photo, ModelUsed: h.designModel()})
+	refURL := ""
+	refPath := ""
+	if _, _, err := r.FormFile("referencia"); err == nil {
+		refName, e := saveUpload(r, "referencia", filepath.Join(h.UploadDir, "referencias"))
+		if e != nil {
+			bffErr(w, 400, "Foto de referencia inválida")
+			return
+		}
+		refURL = "/uploads/referencias/" + refName
+		refPath = filepath.Join(h.UploadDir, "referencias", refName)
+	}
+	d, e := core(h).CreateDesign(r.Context(), h.Tenant.ID, ports.CreateDesignInput{CustomerID: customer(r).ID, Prompt: prompt, PhotoURL: photo, ReferencePhotoURL: refURL, ModelUsed: h.designModel()})
 	if e != nil {
 		bffErr(w, 502, e.Error())
 		return
 	}
-	go h.completeDesign(*d, filepath.Join(h.UploadDir, "manos", name))
+	go h.completeDesign(*d, filepath.Join(h.UploadDir, "manos", name), refPath)
 	after, _ := core(h).GetDesignQuota(r.Context(), h.Tenant.ID, customer(r).ID)
 	writeJSON(w, 201, map[string]any{"diseno": designDTO(*d), "quota": quotaDTO(after)})
 }
@@ -107,15 +119,15 @@ func (h *Handler) designModel() string {
 	return "mock"
 }
 
-func (h *Handler) completeDesign(d ports.Design, source string) {
+func (h *Handler) completeDesign(d ports.Design, source, reference string) {
 	if h.Gemini != nil {
-		h.completeGeminiDesign(d, source)
+		h.completeGeminiDesign(d, source, reference)
 		return
 	}
 	h.completeMockDesign(d, source)
 }
 
-func (h *Handler) completeGeminiDesign(d ports.Design, source string) {
+func (h *Handler) completeGeminiDesign(d ports.Design, source, reference string) {
 	in := ports.CompleteDesignInput{}
 	photo, err := os.ReadFile(source)
 	if err != nil {
@@ -125,7 +137,23 @@ func (h *Handler) completeGeminiDesign(d ports.Design, source string) {
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		img, err := h.Gemini.GenerateNailDesign(ctx, d.Prompt, photo, imageMIME(source, photo))
+		var ref *gemini.Photo
+		if reference != "" {
+			if refBytes, err := os.ReadFile(reference); err != nil {
+				in.Failed = true
+				in.ErrorMessage = "No se pudo leer la foto de referencia"
+				log.Printf("design %s: read reference: %v", d.ID, err)
+			} else {
+				ref = &gemini.Photo{Bytes: refBytes, MIMEType: imageMIME(reference, refBytes)}
+			}
+		}
+		if in.Failed {
+			if _, err := core(h).CompleteDesign(context.Background(), h.Tenant.ID, d.ID, in); err != nil {
+				log.Printf("design %s: complete: %v", d.ID, err)
+			}
+			return
+		}
+		img, err := h.Gemini.GenerateNailDesign(ctx, d.Prompt, gemini.Photo{Bytes: photo, MIMEType: imageMIME(source, photo)}, ref)
 		if err != nil {
 			in.Failed = true
 			in.ErrorMessage = "No se pudo generar el diseño. Intenta de nuevo."

@@ -130,15 +130,16 @@ type BankAccount struct {
 	SortOrder     int       `json:"sortOrder"`
 }
 type Design struct {
-	ID           uuid.UUID `json:"id"`
-	CustomerID   uuid.UUID `json:"customerId"`
-	Prompt       string    `json:"prompt"`
-	PhotoURL     string    `json:"photoUrl"`
-	ResultURL    string    `json:"resultUrl"`
-	ModelUsed    string    `json:"modelUsed"`
-	Status       string    `json:"status"`
-	ErrorMessage string    `json:"errorMessage"`
-	CreatedAt    time.Time `json:"createdAt"`
+	ID                uuid.UUID `json:"id"`
+	CustomerID        uuid.UUID `json:"customerId"`
+	Prompt            string    `json:"prompt"`
+	PhotoURL          string    `json:"photoUrl"`
+	ReferencePhotoURL string    `json:"referencePhotoUrl"`
+	ResultURL         string    `json:"resultUrl"`
+	ModelUsed         string    `json:"modelUsed"`
+	Status            string    `json:"status"`
+	ErrorMessage      string    `json:"errorMessage"`
+	CreatedAt         time.Time `json:"createdAt"`
 }
 type DesignQuota struct {
 	Used      int `json:"used"`
@@ -167,8 +168,8 @@ type RegisterPaymentInput struct {
 	BankCode      string
 }
 type CreateDesignInput struct {
-	CustomerID                  uuid.UUID
-	Prompt, PhotoURL, ModelUsed string
+	CustomerID                                     uuid.UUID
+	Prompt, PhotoURL, ReferencePhotoURL, ModelUsed string
 }
 type CompleteDesignInput struct {
 	ResultURL    string

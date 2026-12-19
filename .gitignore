@@ -17,5 +17,7 @@ vendor/
 # Runtime uploads (keep dirs via .gitkeep)
 uploads/manos/*
 !uploads/manos/.gitkeep
+uploads/referencias/*
+!uploads/referencias/.gitkeep
 uploads/resultados/*
 !uploads/resultados/.gitkeep

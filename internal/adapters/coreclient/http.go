@@ -200,7 +200,7 @@ func (c *HTTPClient) ListBankAccounts(ctx context.Context, t uuid.UUID) ([]ports
 }
 func (c *HTTPClient) CreateDesign(ctx context.Context, t uuid.UUID, in ports.CreateDesignInput) (*ports.Design, error) {
 	var v ports.Design
-	return &v, c.post(ctx, c.tenantPath(t, "/designs"), map[string]any{"customerId": in.CustomerID.String(), "prompt": in.Prompt, "photoUrl": in.PhotoURL, "modelUsed": in.ModelUsed}, &v)
+	return &v, c.post(ctx, c.tenantPath(t, "/designs"), map[string]any{"customerId": in.CustomerID.String(), "prompt": in.Prompt, "photoUrl": in.PhotoURL, "referencePhotoUrl": in.ReferencePhotoURL, "modelUsed": in.ModelUsed}, &v)
 }
 func (c *HTTPClient) ListDesigns(ctx context.Context, t, u uuid.UUID) ([]ports.Design, error) {
 	var v struct {
