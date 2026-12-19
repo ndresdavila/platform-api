@@ -34,6 +34,7 @@ type CoreClient interface {
 	ListBankAccounts(ctx context.Context, tenantID uuid.UUID) ([]BankAccount, error)
 	CreateDesign(ctx context.Context, tenantID uuid.UUID, in CreateDesignInput) (*Design, error)
 	ListDesigns(ctx context.Context, tenantID, customerID uuid.UUID) ([]Design, error)
+	GetDesign(ctx context.Context, tenantID, designID uuid.UUID) (*Design, error)
 	GetDesignQuota(ctx context.Context, tenantID, customerID uuid.UUID) (*DesignQuota, error)
 	CompleteDesign(ctx context.Context, tenantID, designID uuid.UUID, in CompleteDesignInput) (*Design, error)
 	DeleteDesign(ctx context.Context, tenantID, designID uuid.UUID) error

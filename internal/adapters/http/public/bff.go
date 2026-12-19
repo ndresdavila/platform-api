@@ -327,7 +327,13 @@ func (h *Handler) citaDTO(ctx context.Context, b ports.Booking) map[string]any {
 			break
 		}
 	}
-	return map[string]any{"id": b.ID, "fechaHora": b.StartsAt, "estado": bookingStatus(b.Status), "etapaOperativa": b.OperativeStage, "notas": b.Notes, "servicio": service, "pago": pay}
+	out := map[string]any{"id": b.ID, "fechaHora": b.StartsAt, "estado": bookingStatus(b.Status), "etapaOperativa": b.OperativeStage, "notas": b.Notes, "servicio": service, "pago": pay}
+	if b.DesignID != nil {
+		if d, err := core(h).GetDesign(ctx, h.Tenant.ID, *b.DesignID); err == nil && d != nil {
+			out["diseno"] = designDTO(*d)
+		}
+	}
+	return out
 }
 func (h *Handler) citas(w http.ResponseWriter, r *http.Request) {
 	x, err := core(h).ListBookingsByCustomer(r.Context(), h.Tenant.ID, customer(r).ID)
