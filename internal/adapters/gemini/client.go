@@ -48,20 +48,33 @@ func NewClient(apiKey, model, baseURL string) *Client {
 
 func (c *Client) Model() string { return c.model }
 
-func (c *Client) GenerateNailDesign(ctx context.Context, prompt string, photo []byte, mimeType string) (*Image, error) {
+type Photo struct {
+	Bytes    []byte
+	MIMEType string
+}
+
+func (c *Client) GenerateNailDesign(ctx context.Context, prompt string, hand Photo, reference *Photo) (*Image, error) {
 	if c == nil || c.apiKey == "" {
 		return nil, fmt.Errorf("gemini api key missing")
 	}
-	if mimeType == "" {
-		mimeType = "image/jpeg"
+	if hand.MIMEType == "" {
+		hand.MIMEType = "image/jpeg"
+	}
+	parts := []requestPart{
+		{Text: nailPrompt(prompt, reference != nil && len(reference.Bytes) > 0)},
+		{InlineData: &requestInlineData{MIMEType: hand.MIMEType, Data: base64.StdEncoding.EncodeToString(hand.Bytes)}},
+	}
+	if reference != nil && len(reference.Bytes) > 0 {
+		mime := reference.MIMEType
+		if mime == "" {
+			mime = "image/jpeg"
+		}
+		parts = append(parts, requestPart{InlineData: &requestInlineData{MIMEType: mime, Data: base64.StdEncoding.EncodeToString(reference.Bytes)}})
 	}
 	body, err := json.Marshal(generateRequest{
 		Contents: []content{{
-			Role: "user",
-			Parts: []requestPart{
-				{Text: nailPrompt(prompt)},
-				{InlineData: &requestInlineData{MIMEType: mimeType, Data: base64.StdEncoding.EncodeToString(photo)}},
-			},
+			Role:  "user",
+			Parts: parts,
 		}},
 		GenerationConfig: generationConfig{
 			ResponseModalities: []string{"IMAGE"},
@@ -128,8 +141,12 @@ func (c *Client) GenerateNailDesign(ctx context.Context, prompt string, photo []
 	return nil, fmt.Errorf("gemini returned no image (%s)", reason)
 }
 
-func nailPrompt(userPrompt string) string {
-	return "Edit the attached photo of a person's hands. Keep the same hands, skin, pose, camera angle, and background. Change only the fingernails according to this request: " + strings.TrimSpace(userPrompt) + ". Return a single photorealistic image of those same hands with the new nail design."
+func nailPrompt(userPrompt string, hasReference bool) string {
+	prompt := "Edit the first attached photo of a person's hands. Keep the same hands, skin, pose, camera angle, and background. Change only the fingernails according to this request: " + strings.TrimSpace(userPrompt) + "."
+	if hasReference {
+		prompt += " Use the second attached image as the nail-design reference."
+	}
+	return prompt + " Return a single photorealistic image of those same hands with the new nail design."
 }
 
 type generateRequest struct {
