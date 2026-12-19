@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+uploads/manos/*
+uploads/referencias/*
+uploads/resultados/*
+uploads/comprobantes/*
+bin
+dist

@@ -49,6 +49,10 @@ Con el stack nails, usa `fullstack-nails/scripts-mac/start-app.sh` (o Windows).
 
 Diseño con IA: pon `GEMINI_API_KEY` en `.env` para generar con `gemini-nano-banana-3`. Sin clave, el API copia la foto de la mano (mock de desarrollo). El flag de la app se activa en `platform-core` con `FEATURE_DISENO_IA=true` y re-seed.
 
+No hay un modelo de imagen gratuito en la API de Gemini. Nano Banana 3, 2.1, 2 Lite y 2.5 Flash Image no tienen free tier. Para otro modelo de pago con el mismo `generateContent`, cambia `GEMINI_MODEL` y la clave. Las pruebas locales sin clave siguen en el mock.
+
+Producción: imagen Docker de este repo. `KEYCLOAK_INTERNAL_URL` apunta al Keycloak de la red interna; el issuer público sigue en `KEYCLOAK_ISSUER`.
+
 Público ejemplo:
 
 ```bash
