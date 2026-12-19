@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/ndresdavila/platform-api/internal/adapters/gemini"
 	"github.com/ndresdavila/platform-api/internal/application"
 	"github.com/ndresdavila/platform-api/internal/domain/ports"
 )
@@ -12,6 +13,7 @@ type Handler struct {
 	Facade    *application.Facade
 	Tenant    *ports.Tenant
 	UploadDir string
+	Gemini    *gemini.Client
 }
 
 func NewRouter(h *Handler) http.Handler {
