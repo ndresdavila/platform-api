@@ -244,10 +244,10 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Cedula    string `json:"cedula"`
-		Nombre    string `json:"nombre"`
-		Apellido  string `json:"apellido"`
-		Telefono  string `json:"telefono"`
+		Cedula   string `json:"cedula"`
+		Nombre   string `json:"nombre"`
+		Apellido string `json:"apellido"`
+		Telefono string `json:"telefono"`
 	}
 	if jsonBody(r, &b) != nil || len(strings.TrimSpace(b.Cedula)) < 10 {
 		bffErr(w, 400, "Cédula inválida")
@@ -269,7 +269,11 @@ func (h *Handler) features(w http.ResponseWriter, r *http.Request) {
 		bffErr(w, 502, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"features": map[string]bool{"disenoIa": s.FeatureDesignAI}, "disenoIaDailyLimit": s.DesignAIDailyLimit, "disenoIaMaxTotal": s.DesignAIMaxTotal})
+	monthly := s.DesignAIMonthlyLimit
+	if monthly <= 0 {
+		monthly = 10
+	}
+	writeJSON(w, 200, map[string]any{"features": map[string]bool{"disenoIa": s.FeatureDesignAI}, "disenoIaDailyLimit": s.DesignAIDailyLimit, "disenoIaMaxTotal": monthly, "disenoIaMonthlyLimit": monthly, "disenoIaSalonMonthlyLimit": s.DesignAISalonMonthlyLimit})
 }
 func svcDTO(s ports.CatalogService) map[string]any {
 	return map[string]any{"id": s.ID, "nombre": s.Name, "descripcion": s.Description, "duracionMin": s.DurationMin, "precioCents": s.PriceCents}

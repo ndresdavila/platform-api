@@ -25,10 +25,15 @@ func quotaDTO(q *ports.DesignQuota) map[string]any {
 	if t := q.TotalMax - q.TotalUsed; t < remaining {
 		remaining = t
 	}
+	if q.SalonMax > 0 {
+		if t := q.SalonMax - q.SalonUsed; t < remaining {
+			remaining = t
+		}
+	}
 	if remaining < 0 {
 		remaining = 0
 	}
-	return map[string]any{"used": q.Used, "limit": q.Limit, "remaining": remaining, "totalUsed": q.TotalUsed, "totalMax": q.TotalMax, "totalRemaining": max(0, q.TotalMax-q.TotalUsed)}
+	return map[string]any{"used": q.Used, "limit": q.Limit, "remaining": remaining, "totalUsed": q.TotalUsed, "totalMax": q.TotalMax, "totalRemaining": max(0, q.TotalMax-q.TotalUsed), "salonUsed": q.SalonUsed, "salonMax": q.SalonMax, "salonRemaining": max(0, q.SalonMax-q.SalonUsed)}
 }
 func (h *Handler) designEnabled(ctx context.Context) bool {
 	s, e := core(h).GetSettings(ctx, h.Tenant.ID)
@@ -82,7 +87,7 @@ func (h *Handler) createDesign(w http.ResponseWriter, r *http.Request) {
 		bffErr(w, 502, e.Error())
 		return
 	}
-	if q.Used >= q.Limit || q.TotalUsed >= q.TotalMax {
+	if q.Used >= q.Limit || q.TotalUsed >= q.TotalMax || (q.SalonMax > 0 && q.SalonUsed >= q.SalonMax) {
 		writeJSON(w, 429, map[string]any{"error": "Llegaste al límite de diseños IA", "quota": quotaDTO(q)})
 		return
 	}
