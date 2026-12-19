@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,6 +27,11 @@ const staffKey contextKey = "staff"
 func core(h *Handler) ports.CoreClient      { return h.Facade.Core }
 func jsonBody(r *http.Request, v any) error { return json.NewDecoder(r.Body).Decode(v) }
 func bffErr(w http.ResponseWriter, status int, msg string) {
+	if status >= 500 {
+		log.Printf("error: %s", msg)
+	} else if status >= 400 {
+		log.Printf("warn: %s", msg)
+	}
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 func bearer(r *http.Request) string {
@@ -61,11 +67,13 @@ func newBFFRouter(h *Handler) http.Handler {
 	r.Use(withCORS, chimw.RequestID, chimw.RealIP, chimw.Logger, chimw.Recoverer)
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := core(h).Health(r.Context()); err != nil {
+			log.Printf("error: core health: %s", err.Error())
 			writeJSON(w, 503, map[string]any{"ok": false, "core": err.Error()})
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})
+	r.Post("/internal/force-error", h.forceError)
 	r.Handle("/uploads/*", http.StripPrefix("/uploads/", http.FileServer(http.Dir(h.UploadDir))))
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/features", h.features)
@@ -497,4 +505,12 @@ func (h *Handler) reportPago(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 201, map[string]any{"pago": paymentDTO(*p)})
+}
+func (h *Handler) forceError(w http.ResponseWriter, r *http.Request) {
+	secret := os.Getenv("MONITOR_FORCE_SECRET")
+	if secret == "" || r.Header.Get("X-Monitor-Secret") != secret {
+		bffErr(w, 404, "no encontrado")
+		return
+	}
+	bffErr(w, 500, "forced monitor test")
 }
